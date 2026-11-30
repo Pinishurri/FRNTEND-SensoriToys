@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useCart } from '../context/CartContext';
 import ProductoService, { type Producto } from '../services/producto.service';
-import { resolverImagen } from '../assets/imagenes';
+import { resolverImagen } from '../utils/imageResolver';
 
 const ProductoDetalle = () => {
   const { id } = useParams<{ id: string }>();

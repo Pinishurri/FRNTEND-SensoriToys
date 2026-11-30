@@ -4,8 +4,8 @@ import { useCart } from '../context/CartContext';
 import { obtenerMensajeError } from '../services/api.client';
 import PedidoService from '../services/pedido.service';
 import SesionService from '../services/sesion.service';
-import { resolverImagen } from '../assets/imagenes';
-import { ciudadesDeRegion, REGIONES_CHILE } from '../data/regionesChile';
+import { resolverImagen } from '../utils/imageResolver';
+import { ciudadesDeRegion as comunasDeRegion, REGIONES_CHILE } from '../data/regionesChile';
 
 interface OrderSuccessData {
     id: string;
@@ -13,7 +13,6 @@ interface OrderSuccessData {
     direccion: string;
 }
 
-const FORMATO_COMUNA = /^[\p{L}][\p{L}\s'.-]*$/u;
 const Checkout = () => {
     const { cart, clearCart, total } = useCart() as any;
     const navigate = useNavigate();
@@ -29,7 +28,6 @@ const Checkout = () => {
         calle: '',
         numero: '',
         region: '',
-        ciudad: '',
         comuna: '',
         deptoOficina: '',
         infoAdicional: '',
@@ -46,13 +44,7 @@ const Checkout = () => {
         const sesion = SesionService.obtener();
         if (!sesion) return;
 
-        const comuna = formData.comuna.trim();
-        if (!FORMATO_COMUNA.test(comuna) || comuna.length > 50) {
-            setErrorPedido('Ingresa una comuna válida, solo con letras (máximo 50 caracteres).');
-            return;
-        }
-
-        const direccionEnvioCompleta = `${formData.calle} #${formData.numero}${formData.deptoOficina ? ', Casa/Depto/Of: ' + formData.deptoOficina : ''}, ${comuna}, ${formData.ciudad}, ${formData.region}`;
+        const direccionEnvioCompleta = `${formData.calle} #${formData.numero}${formData.deptoOficina ? ', Casa/Depto/Of: ' + formData.deptoOficina : ''}, ${formData.comuna}, ${formData.region}`;
 
         setEnviando(true);
         setErrorPedido(null);
@@ -164,7 +156,7 @@ const Checkout = () => {
                                         className="form-select rounded-3"
                                         required
                                         value={formData.region}
-                                        onChange={e => setFormData({ ...formData, region: e.target.value, ciudad: '' })}
+                                        onChange={e => setFormData({ ...formData, region: e.target.value, comuna: '' })}
                                     >
                                         <option value="">Seleccionar región</option>
                                         {REGIONES_CHILE.map(r => (
@@ -173,31 +165,19 @@ const Checkout = () => {
                                     </select>
                                 </div>
                                 <div className="col-12 col-md-6">
-                                    <label className="form-label text-muted small fw-semibold">Ciudad*</label>
+                                    <label className="form-label text-muted small fw-semibold">Comuna*</label>
                                     <select
                                         className="form-select rounded-3"
                                         required
                                         disabled={!formData.region}
-                                        value={formData.ciudad}
-                                        onChange={e => setFormData({ ...formData, ciudad: e.target.value })}
+                                        value={formData.comuna}
+                                        onChange={e => setFormData({ ...formData, comuna: e.target.value })}
                                     >
-                                        <option value="">{formData.region ? 'Seleccionar ciudad' : 'Primero elige una región'}</option>
-                                        {ciudadesDeRegion(formData.region).map(c => (
+                                        <option value="">{formData.region ? 'Seleccionar comuna' : 'Primero elige una región'}</option>
+                                        {comunasDeRegion(formData.region).map(c => (
                                             <option key={c} value={c}>{c}</option>
                                         ))}
                                     </select>
-                                </div>
-                                <div className="col-12">
-                                    <label className="form-label text-muted small fw-semibold">Comuna*</label>
-                                    <input
-                                        type="text"
-                                        className="form-control rounded-3"
-                                        placeholder="Ej: Hualpén"
-                                        maxLength={50}
-                                        required
-                                        value={formData.comuna}
-                                        onChange={e => setFormData({ ...formData, comuna: e.target.value })}
-                                    />
                                 </div>
                             </div>
 
@@ -275,7 +255,7 @@ const Checkout = () => {
                                     <div key={item.id} className="d-flex align-items-center justify-content-between py-2 border-bottom">
                                         <div className="d-flex align-items-center me-2">
                                             <img
-                                                src={resolverImagen(item.imagenUrl || item.img) || 'https://via.placeholder.com/50'}
+                                                src={resolverImagen(item.imagenUrl || item.img)}
                                                 alt={item.nombre || item.name}
                                                 className="rounded-2 me-2"
                                                 style={{ width: '45px', height: '45px', objectFit: 'cover' }}
