@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useCart } from '../context/CartContext';
 import type { Producto } from '../services/producto.service';
-import { resolverImagen } from '../assets/imagenes';
+import { resolverImagen } from '../utils/imageResolver';
 
 interface ProductoCardProps {
   producto: Producto;

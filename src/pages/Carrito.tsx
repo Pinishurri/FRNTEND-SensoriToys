@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCart } from '../context/CartContext';
-import { resolverImagen } from '../assets/imagenes';
+import { resolverImagen } from '../utils/imageResolver';
 
 const Carrito = () => {
   const { cart, updateQuantity, removeFromCart, clearCart, total } = useCart();

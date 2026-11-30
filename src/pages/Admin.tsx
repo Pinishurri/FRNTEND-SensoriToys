@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import { Link } from 'react-router';
 import DashboardGraficos from '../components/DashboardGraficos';
 import DetallePedidoModal from '../components/DetallePedidoModal';
-import { resolverImagen } from '../assets/imagenes';
-import { obtenerMensajeError, obtenerMensajeErrorDetallado } from '../services/api.client';
+import { resolverImagen } from '../utils/imageResolver';
+import { obtenerMensajeError } from '../services/api.client';
 import CategoriaService from '../services/categoria.service';
 import PedidoService, { type Pedido } from '../services/pedido.service';
 import ProductoService, {
@@ -35,6 +35,7 @@ interface FormularioUsuario {
 }
 
 const STOCK_BAJO = 5;
+const EDADES_RECOMENDADAS = ['0-3 años', '3-6 años', '6+ años'];
 
 const formularioProductoVacio: FormularioProducto = {
     nombre: '',
@@ -78,7 +79,7 @@ const Admin = () => {
     const [errorCarga, setErrorCarga] = useState<string | null>(null);
     const [errorAccion, setErrorAccion] = useState<string | null>(null);
     const [guardando, setGuardando] = useState(false);
-    const [subiendoImagen, setSubiendoImagen] = useState(false);
+    const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
 
     const [mostrarModalProducto, setMostrarModalProducto] = useState(false);
     const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
@@ -119,6 +120,12 @@ const Admin = () => {
         void cargarDatos();
     }, [cargarDatos]);
 
+    useEffect(() => {
+        return () => {
+            if (vistaPrevia) URL.revokeObjectURL(vistaPrevia);
+        };
+    }, [vistaPrevia]);
+
     const nombreCompleto = (usuario: Usuario) =>
         [usuario.nombre, usuario.apellido].filter(Boolean).join(' ');
 
@@ -150,6 +157,7 @@ const Admin = () => {
     const abrirCrearProducto = () => {
         setProductoEditando(null);
         setFormularioProducto(formularioProductoVacio);
+        setVistaPrevia(null);
         setErrorAccion(null);
         setMostrarModalProducto(true);
     };
@@ -165,12 +173,14 @@ const Admin = () => {
             edad: producto.edad ?? '',
             imagenUrl: producto.imagenUrl ?? ''
         });
+        setVistaPrevia(null);
         setErrorAccion(null);
         setMostrarModalProducto(true);
     };
 
     const cerrarModalProducto = () => {
         setMostrarModalProducto(false);
+        setVistaPrevia(null);
         setErrorAccion(null);
     };
 
@@ -215,7 +225,7 @@ const Admin = () => {
                 await ProductoService.crear(payload);
             }
             await refrescarProductos();
-            setMostrarModalProducto(false);
+            cerrarModalProducto();
         } catch (error) {
             setErrorAccion(obtenerMensajeError(error, 'No se pudo guardar el producto.'));
         } finally {
@@ -223,7 +233,7 @@ const Admin = () => {
         }
     };
 
-    const handleSeleccionarImagen = async (event: ChangeEvent<HTMLInputElement>) => {
+    const handleSeleccionarImagen = (event: ChangeEvent<HTMLInputElement>) => {
         const archivo = event.target.files?.[0];
         event.target.value = '';
         if (!archivo) return;
@@ -232,21 +242,10 @@ const Admin = () => {
             setErrorAccion('La imagen debe ser JPG, PNG o WEBP.');
             return;
         }
-        if (archivo.size > 5 * 1024 * 1024) {
-            setErrorAccion('La imagen no puede pesar más de 5 MB.');
-            return;
-        }
 
-        setSubiendoImagen(true);
         setErrorAccion(null);
-        try {
-            const url = await ProductoService.subirImagen(archivo);
-            setFormularioProducto((actual) => ({ ...actual, imagenUrl: url }));
-        } catch (error) {
-            setErrorAccion(obtenerMensajeErrorDetallado(error, 'No se pudo subir la imagen.'));
-        } finally {
-            setSubiendoImagen(false);
-        }
+        setFormularioProducto((actual) => ({ ...actual, imagenUrl: archivo.name }));
+        setVistaPrevia(URL.createObjectURL(archivo));
     };
 
     const handleActivarProducto = async (producto: Producto) => {
@@ -255,7 +254,7 @@ const Admin = () => {
         try {
             await ProductoService.actualizar(producto.id, aPayload(producto, true));
             await refrescarProductos();
-            setMostrarModalProducto(false);
+            cerrarModalProducto();
         } catch (error) {
             setErrorAccion(obtenerMensajeError(error, 'No se pudo activar el producto.'));
         } finally {
@@ -271,7 +270,7 @@ const Admin = () => {
             await ProductoService.eliminar(productoADesactivar.id);
             await refrescarProductos();
             setProductoADesactivar(null);
-            setMostrarModalProducto(false);
+            cerrarModalProducto();
         } catch (error) {
             setErrorAccion(obtenerMensajeError(error, 'No se pudo desactivar el producto.'));
         } finally {
@@ -692,21 +691,27 @@ const Admin = () => {
                                         </div>
                                         <div className="col-12 col-sm-6">
                                             <label htmlFor="producto-edad" className="form-label text-muted small fw-semibold">Edad recomendada</label>
-                                            <input
+                                            <select
                                                 id="producto-edad"
-                                                type="text"
-                                                placeholder="Ej: 3-6 años"
-                                                className="form-control rounded-3"
+                                                className="form-select rounded-3"
                                                 value={formularioProducto.edad}
                                                 onChange={(e) => setFormularioProducto({ ...formularioProducto, edad: e.target.value })}
-                                            />
+                                            >
+                                                <option value="">Sin especificar</option>
+                                                {formularioProducto.edad && !EDADES_RECOMENDADAS.includes(formularioProducto.edad) && (
+                                                    <option value={formularioProducto.edad}>{formularioProducto.edad}</option>
+                                                )}
+                                                {EDADES_RECOMENDADAS.map((edad) => (
+                                                    <option key={edad} value={edad}>{edad}</option>
+                                                ))}
+                                            </select>
                                         </div>
                                     </div>
                                     <div className="mb-3">
                                         <label htmlFor="producto-archivo" className="form-label fw-bold d-block">Imagen del producto</label>
-                                        {formularioProducto.imagenUrl && (
+                                        {(vistaPrevia || formularioProducto.imagenUrl) && (
                                             <img
-                                                src={resolverImagen(formularioProducto.imagenUrl)}
+                                                src={vistaPrevia ?? resolverImagen(formularioProducto.imagenUrl)}
                                                 alt="Vista previa del producto"
                                                 className="d-block rounded-3 border mb-2"
                                                 style={{ maxWidth: '8rem', maxHeight: '8rem', objectFit: 'cover' }}
@@ -717,28 +722,35 @@ const Admin = () => {
                                             type="file"
                                             accept="image/jpeg,image/png,image/webp"
                                             className="visually-hidden"
-                                            onChange={(e) => void handleSeleccionarImagen(e)}
+                                            onChange={handleSeleccionarImagen}
                                         />
                                         <div className="d-flex flex-wrap align-items-center gap-2">
                                             <button
                                                 type="button"
                                                 className="btn btn-outline-primary"
-                                                disabled={subiendoImagen}
                                                 onClick={() => document.getElementById('producto-archivo')?.click()}
                                             >
-                                                {subiendoImagen ? 'Subiendo…' : formularioProducto.imagenUrl ? 'Cambiar imagen' : 'Subir imagen'}
+                                                {formularioProducto.imagenUrl ? 'Cambiar imagen' : 'Seleccionar imagen'}
                                             </button>
-                                            {formularioProducto.imagenUrl && !subiendoImagen && (
+                                            {formularioProducto.imagenUrl && (
                                                 <button
                                                     type="button"
                                                     className="btn btn-link text-danger"
-                                                    onClick={() => setFormularioProducto({ ...formularioProducto, imagenUrl: '' })}
+                                                    onClick={() => {
+                                                        setFormularioProducto({ ...formularioProducto, imagenUrl: '' });
+                                                        setVistaPrevia(null);
+                                                    }}
                                                 >
                                                     Quitar imagen
                                                 </button>
                                             )}
                                         </div>
-                                        <small className="text-muted d-block mt-1">JPG, PNG o WEBP de hasta 5 MB.</small>
+                                        {formularioProducto.imagenUrl && (
+                                            <small className="text-muted d-block mt-1">Archivo: {formularioProducto.imagenUrl}</small>
+                                        )}
+                                        <small className="text-muted d-block mt-1">
+                                            JPG, PNG o WEBP. Copia el archivo en src/assets; solo se guarda su nombre.
+                                        </small>
                                     </div>
 
                                     {productoEditando && (
